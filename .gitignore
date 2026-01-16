@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+
+# Archive Data (Don't commit massive data)
+archive_output/
+snapshots/
+
+# OS
+.DS_Store
