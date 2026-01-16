@@ -9,20 +9,33 @@ A robust, high-fidelity archival tool for the TIC Ticket System. This tool scrap
 - **PDF Export**: Generates PDF backups of every ticket.
 - **Snapshots**: Easy creation of timestamped zip archives.
 
+## Compatibility
+This tool has been developed and strictly tested on **macOS Tahoe 26.0.1 (Apple Silicon)**.
+
+While the core logic is written in standard **Python 3**, users on Windows or Linux may experience minor differences, particularly with:
+-   File path separators (handled by `os.path` but worth noting).
+-   PDF generation dependencies (specific binary requirements for `xhtml2pdf` or `reportlab`).
+-   Terminal colors/formatting.
+
 ## Setup
 
-1.  **Install Dependencies**
-    Ensure you have Python 3.8+ installed.
-    ```bash
-    pip install -r requirements.txt
-    ```
+### 1. Install Dependencies
+Ensure you have Python 3.8+ installed.
+```bash
+pip install -r requirements.txt
+```
 
-2.  **Environment Variables**
-    Create a `.env` file in the project root with your credentials:
-    ```ini
-    USERNAME=your_username
-    PASSWORD=your_password
-    ```
+### 2. Configuration
+Run the setup wizard to configure your account:
+```bash
+python setup_tic.py
+```
+This will prompt you for your:
+-   **SupportSystem URL** (e.g., `https://yourcompany.supportsystem.com`)
+-   **Username/Email**
+-   **Password**
+
+It will save these to a `.env` file for you.
 
 ## Usage
 

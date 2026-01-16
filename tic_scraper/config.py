@@ -2,6 +2,10 @@ import os
 import json
 from dataclasses import dataclass
 
+# Load Base URL from env or default
+TIC_BASE_URL = os.getenv("TIC_BASE_URL", "https://utahbiology.supportsystem.com").rstrip('/')
+
+
 DEFAULT_CONFIG_FILE = "config.json"
 
 @dataclass

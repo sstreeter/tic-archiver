@@ -7,6 +7,7 @@ import ssl
 import time
 import html
 from .models import Ticket, TicketMessage, Attachment, CannedResponse
+from .config import TIC_BASE_URL
 
 
 from .utils import JUSTIFICATION_PATTERNS, COMPUTER_PATTERNS, clean_text
@@ -14,7 +15,7 @@ from .utils import JUSTIFICATION_PATTERNS, COMPUTER_PATTERNS, clean_text
 
 
 
-BASE_URL = "https://utahbiology.supportsystem.com"
+BASE_URL = TIC_BASE_URL
 LOGIN_URL = BASE_URL + "/scp/login.php"
 LIST_URL = BASE_URL + "/scp/tickets.php?p="
 CANNED_URL = BASE_URL + "/scp/canned.php"
