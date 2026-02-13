@@ -49,7 +49,7 @@ def cli():
 @click.option("--user", envvar="USERNAME", help="Username for login.")
 @click.option("--password", envvar="PASSWORD", help="Password for login.")
 @click.option("--output", default=".", help="Output directory for exported files.")
-@click.option("--concurrency", default=10, help="Max concurrent requests.")
+@click.option("--concurrency", default=30, help="Max concurrent requests.")
 @click.option("--status", default="open", type=click.Choice(['open', 'closed', 'answered', 'overdue'], case_sensitive=False), help="Ticket status (open, closed, etc.).")
 def scrape(pages, subject_filter, user, password, output, concurrency, status):
     """Scrape tickets and export data."""
@@ -112,7 +112,7 @@ def scrape(pages, subject_filter, user, password, output, concurrency, status):
 @click.option("--user", envvar="USERNAME", help="Username for login.")
 @click.option("--password", envvar="PASSWORD", help="Password for login.")
 @click.option("--output", default="archive_output", help="Output directory for archive.")
-@click.option("--concurrency", default=10, help="Max concurrent requests (Scraping).")
+@click.option("--concurrency", default=30, help="Max concurrent requests (Scraping).")
 @click.option("--pdf-workers", default=None, type=int, help="Max parallel workers for PDF generation. Defaults to CPU count.")
 @click.option("--status", default="open", type=click.Choice(['open', 'closed', 'canned'], case_sensitive=False), help="Ticket status (open, closed, canned).")
 @click.option("--skip-pdf", is_flag=True, default=True, help="Skip PDF generation for faster archival.")
@@ -187,7 +187,8 @@ def archive(pages, user, password, output, concurrency, pdf_workers, status, ski
                             pages=pages, 
                             status=status, 
                             progress_callback=scrape_callback,
-                            skip_if_exists=check_exists 
+                            skip_if_exists=check_exists,
+                            asset_output_dir=output 
                         )
 
                     
@@ -218,7 +219,7 @@ def archive(pages, user, password, output, concurrency, pdf_workers, status, ski
                          canned_task = progress.add_task("[magenta]Fetching canned responses...", total=None)
                          if not force and os.path.exists(os.path.join(output, "canned", "canned_responses.html")):
                               pass
-                         canned_responses = await scraper.scrape_canned_responses()
+                         canned_responses = await scraper.scrape_canned_responses(asset_output_dir=output)
                          progress.update(canned_task, completed=100)
             
             console.print(f"[bold green]Scraped {len(tickets)} tickets and {len(canned_responses)} canned responses.[/bold green]")
@@ -359,12 +360,12 @@ def config(key, value):
     else:
         click.echo(f"Current Config: {cfg}")
 
-@cli.command()
+@click.command()
 @click.option("--output", default="archive_output", help="Directory to archive.")
 @click.option("--dest", default="snapshots", help="Destination directory for snapshots.")
 def snapshot(output, dest):
     """Create a compressed, dated snapshot of the archive."""
-    import shutil
+    import zipfile
     from datetime import datetime
     
     if not os.path.exists(output):
@@ -374,21 +375,59 @@ def snapshot(output, dest):
     os.makedirs(dest, exist_ok=True)
     
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M")
-    base_name = os.path.join(dest, f"tic_archive_{timestamp}")
+    zip_filename = os.path.join(dest, f"tic_archive_{timestamp}.zip")
     
     console.print(f"[bold green]Creating snapshot...[/bold green]")
     console.print(f"Source: [cyan]{output}[/cyan]")
-    console.print(f"Destination: [cyan]{base_name}.zip[/cyan]")
+    console.print(f"Destination: [cyan]{zip_filename}[/cyan]")
     
+    # 1. Count files for progress
+    file_count = 0
+    total_size = 0
+    files_to_zip = []
+    
+    with console.status("[bold yellow]Scanning files...[/bold yellow]"):
+        for root, dirs, files in os.walk(output):
+            for file in files:
+                file_path = os.path.join(root, file)
+                # Ensure the archive root is clean (e.g., archive_output/index.html)
+                # Calculate relative path from the PARENT of output directory
+                parent_dir = os.path.dirname(output)
+                if not parent_dir:
+                    parent_dir = "."
+                arcname = os.path.relpath(file_path, parent_dir)
+                
+                files_to_zip.append((file_path, arcname))
+                file_count += 1
+                total_size += os.path.getsize(file_path)
+    
+    console.print(f"Found {file_count} files ({total_size / 1024 / 1024:.2f} MB)")
+
     try:
-        shutil.make_archive(base_name, 'zip', output)
+        with zipfile.ZipFile(zip_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
+             with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+                TimeRemainingColumn(),
+                console=console
+            ) as progress:
+                # We can track by file count or bytes. File count is easier for zip.
+                task = progress.add_task("[green]Zipping...", total=file_count)
+                
+                for file_path, arcname in files_to_zip:
+                    zipf.write(file_path, arcname)
+                    progress.update(task, advance=1)
+                    
         console.print(f"[bold green]Snapshot created successfully![/bold green]")
+        
     except Exception as e:
         console.print(f"[bold red]Snapshot failed:[/bold red] {e}")
 
 @cli.command()
 @click.option("--pages", default=-1, help="Number of pages to scrape (default all).")
-@click.option("--concurrency", default=20, help="Max concurrent requests.")
+@click.option("--concurrency", default=30, help="Max concurrent requests.")
 @click.option("--force", is_flag=True, default=False, help="Force refresh of all data.")
 @click.option("--user", envvar="USERNAME", help="Username for login.")
 @click.option("--password", envvar="PASSWORD", help="Password for login.")

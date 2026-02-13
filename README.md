@@ -6,6 +6,8 @@ A robust, high-fidelity archival tool for the TIC Ticket System. This tool scrap
 - **Incremental Archiving**: Only downloads new or updated tickets to save time.
 - **Split View UI**: Browsable interface with a list sidebar and reading pane.
 - **Full Fidelity**: Preserves formatting, inline images, and attachments.
+- **Dynamic Scaling**: Auto-adjusts concurrency (30-60 workers) based on server health.
+- **Interactive Menu**: dedicated `tic_menu.py` for easy operation.
 - **PDF Export**: Generates PDF backups of every ticket.
 - **Snapshots**: Easy creation of timestamped zip archives.
 
@@ -37,7 +39,19 @@ This will prompt you for your:
 
 It will save these to a `.env` file for you.
 
-## Usage
+## Quick Start
+    
+The easiest way to run the tool is with the interactive menu:
+```bash
+python3 tic_menu.py
+```
+This will give you options to:
+1.  **Update Archive** (Standard incremental update)
+2.  **Force Repair** (Re-download everything to fix issues)
+3.  **Create Snapshot** (Zip backup)
+4.  **Open Dashboard** (View in browser)
+
+## Advanced Usage
 
 ### 1. Unified Update (Recommended)
 This command intelligently updates Open tickets, Closed tickets, and Canned responses in one go.

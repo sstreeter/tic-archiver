@@ -912,7 +912,7 @@ TICKET_TEMPLATE = """
             <span>{{ message.sender }}</span>
             <span>{{ message.time }}</span>
         </div>
-        <div class="thread-body">{{ message.body }}</div>
+        <div class="thread-body">{{ message.body | safe }}</div>
         {% if message.attachments %}
         <div class="attachments">
             <strong>Attachments:</strong>
@@ -981,6 +981,10 @@ class Archiver:
             assets_dir = os.path.join(t_dir, "assets")
             os.makedirs(assets_dir, exist_ok=True)
             for asset in ticket.assets:
+                # If data is None, it means we found it locally and linked it, so skip write.
+                if asset.get('data') is None:
+                    continue
+
                 try:
                     asset_path = os.path.join(assets_dir, asset['filename'])
                     # If it exists, skip? Or overwrite? Overwrite is safer for updates.
