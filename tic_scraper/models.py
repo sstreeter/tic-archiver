@@ -25,6 +25,7 @@ class Ticket:
     assigned_to: str
     # Full fidelity content
     full_html_content: Optional[str] = None
+    is_fully_scraped: bool = False
     messages: List[TicketMessage] = field(default_factory=list)
     # Legacy extracted data (kept for backward compatibility/summary)
     tables: List[Dict[str, str]] = field(default_factory=list)

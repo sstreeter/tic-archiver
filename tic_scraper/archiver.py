@@ -215,8 +215,15 @@ TICKET_LIST_TEMPLATE = """
         <div class="split-view">
             <!-- Left Sidebar -->
             <div class="sidebar">
-                <div class="list-controls">
+            <div class="list-controls">
                     <input type="text" id="searchBox" placeholder="Search subject, sender, number..." onkeyup="filterList()">
+                    
+                    <!-- Sort Controls -->
+                    <div style="margin-bottom: 5px; display: flex; gap: 5px;">
+                        <button onclick="sortList('date', 'desc')" style="flex:1; cursor:pointer;">Newest</button>
+                        <button onclick="sortList('date', 'asc')" style="flex:1; cursor:pointer;">Oldest</button>
+                    </div>
+                    
                     <div class="list-stats">
                         Showing <span id="showingCount">0</span> of <span id="totalCount">{{ tickets|length }}</span>
                     </div>
@@ -224,7 +231,10 @@ TICKET_LIST_TEMPLATE = """
                 
                 <div class="ticket-list-container" id="ticketList">
                     {% for t in tickets %}
-                    <div class="ticket-item" onclick="loadTicket(this, 'tickets/{{ t.ticket_number }}/index.html')" data-search="{{ t.ticket_number }} {{ t.subject }} {{ t.sender }}">
+                    <div class="ticket-item" onclick="loadTicket(this, 'tickets/{{ t.ticket_number }}/index.html')" 
+                         data-search="{{ t.ticket_number }} {{ t.subject }} {{ t.sender }}"
+                         data-date="{{ t.timestamp }}"
+                         data-subject="{{ t.subject }}">
                         <span class="t-subject"><span style="color:#888; font-weight:normal; margin-right:5px;">{{ loop.index }}.</span> #{{ t.ticket_number }} {{ t.subject }}</span>
                         <div class="t-meta">
                             <span class="t-sender">{{ t.sender }}</span>
@@ -252,7 +262,7 @@ TICKET_LIST_TEMPLATE = """
         let currentPage = 1;
         // Collect all ticket items
         let allItems = Array.from(document.querySelectorAll('.ticket-item'));
-        let filteredItems = allItems;
+        let filteredItems = [...allItems]; // Start with all
 
         function loadTicket(el, url) {
             // Highlight
@@ -263,49 +273,62 @@ TICKET_LIST_TEMPLATE = """
             document.getElementById('previewFrame').src = url;
             document.getElementById('placeholder').style.display = 'none';
         }
+        
+        // Sorting Logic
+        function parseDate(str) {
+            // "2/4/25 3:39 PM" -> using JS Date
+            // We might need to handle the narrow no-break space if present
+            // sanitize:
+            const s = str.replace(/\u202f/g, ' '); 
+            return new Date(s).getTime() || 0;
+        }
+
+        function sortList(key, order) {
+            filteredItems.sort((a, b) => {
+                let valA, valB;
+                if (key === 'date') {
+                    valA = parseDate(a.getAttribute('data-date'));
+                    valB = parseDate(b.getAttribute('data-date'));
+                } else if (key === 'subject') {
+                    valA = a.getAttribute('data-subject').toLowerCase();
+                    valB = b.getAttribute('data-subject').toLowerCase();
+                }
+                
+                if (valA < valB) return order === 'asc' ? -1 : 1;
+                if (valA > valB) return order === 'asc' ? 1 : -1;
+                return 0;
+            });
+            
+            currentPage = 1; // Reset to first page
+            renderList();
+        }
 
         function renderList() {
+             // Clear container
+            const container = document.getElementById('ticketList');
+            container.innerHTML = '';
+            
             const start = (currentPage - 1) * ROWS_PER_PAGE;
             const end = start + ROWS_PER_PAGE;
             
-            // Hide all first? Or just toggle logic
-            // To be fast with 5000 items:
-            // We set 'display:none' on filtered out items, and also on non-paginated items.
-            // But 'display:none' on 5000 items is fine.
-            
-            // First, apply filter to determine 'filteredItems' (done in filterList)
-            // Now, show only slice of filteredItems
-            
-            // Reset all to hidden first? No, too slow maybe.
-            // Let's iterate filteredItems only?
-            
-            // Optimization: Hide EVERYTHING first is safest logic, but slow CSS.
-            // Better: Loop ALL items.
-            // If item in filteredItems AND in page range -> Show
-            // Else -> Hide
-            
-            // Since we need to know IF it is in filteredItems, we can Set().
-            
+            // Get slice of FILTERED and SORTED items
             const slice = filteredItems.slice(start, end);
-            const sliceSet = new Set(slice);
             
-            allItems.forEach(item => {
-                if (sliceSet.has(item)) {
-                    item.classList.remove('hidden');
-                    item.style.display = ''; // Reset
-                } else {
-                    item.classList.add('hidden');
-                    item.style.display = 'none';
-                }
+            // We physically re-append them to show them in order
+            // Note: This is different from previous valid-only show/hide
+            // Re-appending is needed for visual sort order.
+            
+            slice.forEach(item => {
+                item.style.display = '';
+                item.classList.remove('hidden');
+                container.appendChild(item);
             });
             
             document.getElementById('showingCount').innerText = slice.length;
             document.getElementById('totalCount').innerText = filteredItems.length;
             
             renderPagination();
-            
-            // Scroll list to top
-            document.getElementById('ticketList').scrollTop = 0;
+            container.scrollTop = 0;
         }
 
         function renderPagination() {
@@ -334,21 +357,34 @@ TICKET_LIST_TEMPLATE = """
             makeBtn('<<', 1);
             if(currentPage > 1) makeBtn('<', currentPage - 1);
             
-            makeBtn(`${currentPage} / ${totalPages}`, currentPage, true);
+            let startP = Math.max(1, currentPage - 2);
+            let endP = Math.min(totalPages, currentPage + 2);
             
-             if(currentPage < totalPages) makeBtn('>', currentPage + 1);
-             makeBtn('>>', totalPages);
+            for(let i=startP; i<=endP; i++) {
+                makeBtn(i, i, i===currentPage);
+            }
+            
+            if(currentPage < totalPages) makeBtn('>', currentPage + 1);
+            makeBtn('>>', totalPages);
         }
 
         function filterList() {
             const query = document.getElementById('searchBox').value.toLowerCase();
             if (!query) {
-                filteredItems = allItems;
+                // If no query, we revert to allItems (but we want to keep current sort?)
+                // Actually 'allItems' is just the DOM elements collection. 
+                // We should probably just filter 'allItems' again.
+                // But 'allItems' might not be sorted. 
+                // Let's just reset filteredItems to allItems.
+                filteredItems = [...allItems];
             } else {
                 filteredItems = allItems.filter(item => {
                     return item.getAttribute('data-search').toLowerCase().includes(query);
                 });
             }
+            // Re-apply current sort? For now just render. 
+            // Better: call sortList with current default? 
+            // Or just keep the order they are in allItems (which is initially server sorted).
             currentPage = 1;
             renderList();
         }
@@ -974,18 +1010,21 @@ class Archiver:
             md_content += "\n"
             
         md_content += "## Conversation\n\n"
-        for msg in ticket.messages:
-            md_content += f"### {msg.sender} ({msg.time})\n"
-            md_content += f"{msg.body}\n\n"
-            if msg.attachments:
-                md_content += "**Attachments**:\n"
-                for att in msg.attachments:
-                    md_content += f"- [{att.filename}](attachments/{att.filename})\n"
-            md_content += "---\n\n"
-            
-        if ticket.full_html_content and not ticket.messages:
+        if ticket.messages:
+            for msg in ticket.messages:
+                md_content += f"### {msg.sender} ({msg.time})\n"
+                md_content += f"{msg.body}\n\n"
+                if msg.attachments:
+                    md_content += "**Attachments**:\n"
+                    for att in msg.attachments:
+                        md_content += f"- [{att.filename}](attachments/{att.filename})\n"
+                md_content += "---\n\n"
+        elif ticket.full_html_content:
              # Just dump text if no messages parsed
              md_content += "## Content\n\n(See HTML for full fidelity)\n"
+             # We could try to strip HTML tags for MD, but for now just a placeholder is safer than raw HTML in MD
+        else:
+             md_content += "_No content scraped._\n"
         
         with open(os.path.join(t_dir, f"{ticket.ticket_number}.md"), "w", encoding="utf-8") as f:
             f.write(md_content)

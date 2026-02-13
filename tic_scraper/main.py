@@ -287,11 +287,19 @@ def archive(pages, user, password, output, concurrency, pdf_workers, status, ski
                  
                  
                  # 1. Archive Tickets (Parallel)
+                 
+                 # Only archive tickets that are fully scraped (have details).
+                 # Skipped tickets (duplicates) are not fully scraped, so we skip re-archiving them to avoid overwriting with empty data.
+                 tickets_to_archive = [t for t in tickets if t.is_fully_scraped]
+                 skipped_count = len(tickets) - len(tickets_to_archive)
+                 
+                 if skipped_count > 0:
+                     console.print(f"[yellow]Skipping archival for {skipped_count} already existing tickets (incremental).[/yellow]")
 
                  # Adjust workers based on user input
                  with ProcessPoolExecutor(max_workers=pdf_workers) as executor:
                      # Create partial or just lambda
-                     futures = [executor.submit(archive_worker, t, output, skip_pdf) for t in tickets]
+                     futures = [executor.submit(archive_worker, t, output, skip_pdf) for t in tickets_to_archive]
 
                      
                      from concurrent.futures import as_completed
@@ -301,6 +309,10 @@ def archive(pages, user, password, output, concurrency, pdf_workers, status, ski
                          if res is not True:
                              console.print(f"[red]{res}[/red]")
                          pdf_progress.update(pdf_task, advance=1)
+                 
+                 # Manually advance progress for skipped items so bar completes
+                 if skipped_count > 0:
+                     pdf_progress.update(pdf_task, advance=skipped_count)
 
                  # 2. Archive Canned Responses
                  for cr in canned_responses:

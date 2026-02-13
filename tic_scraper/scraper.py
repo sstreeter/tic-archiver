@@ -262,9 +262,16 @@ class AsyncScraper:
             
             # Parse messages
             for entry in soup.select("div.thread-entry"):
-                hdr = entry.select_one(".thread-header")
-                sender = hdr.select_one(".from").text.strip() if hdr else ticket.sender
-                time = hdr.select_one(".date").text.strip() if hdr else ticket.timestamp
+                hdr = entry.select_one(".header")
+                
+                # Sender is usually in <b> tag
+                sender_node = hdr.select_one("b") if hdr else None
+                sender = sender_node.text.strip() if sender_node else ticket.sender
+                
+                # Time is in <time> tag
+                time_node = hdr.select_one("time") if hdr else None
+                time = time_node.text.strip() if time_node else ticket.timestamp
+                
                 body_elem = entry.select_one(".thread-body")
                 body = body_elem.get_text("\n", strip=True) if body_elem else ""
                 
@@ -281,11 +288,11 @@ class AsyncScraper:
                         full_url = href
                     
                     atts.append(Attachment(filename=fname, url=full_url))
-
+            
                 ticket.messages.append(TicketMessage(sender=sender, time=time, body=body, attachments=atts))
             
             # Capture full raw HTML for archival (just the relevant part)
-            ticket_body = soup.select_one("#ticket_notes")
+            ticket_body = soup.select_one("#ticketThread") or soup.select_one("#ticket_thread") or soup.select_one("#ticket_notes")
             if ticket_body:
                  # Helper to rewrite links? For now just raw dump.
                  ticket.full_html_content = str(ticket_body)
@@ -362,6 +369,9 @@ class AsyncScraper:
             
             if extracted_computer: ticket.summary["Computer"] = extracted_computer
             if extracted_justification: ticket.summary["Justification"] = extracted_justification
+
+            # Mark as successfully scraped
+            ticket.is_fully_scraped = True
 
         except Exception as e:
             print(f"Error scraping details for {ticket.ticket_number}: {e}")
